@@ -8,6 +8,26 @@
     return CFG.API_URL && CFG.API_URL.indexOf('PASTE_') !== 0;
   };
 
+  // Works out WHY a request failed so the error message can say what to fix.
+  async function diagnose() {
+    const url = String(CFG.API_URL || '').trim();
+    if (!/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/.test(url)) {
+      return 'Setup problem: the URL in assets/js/config.js is not a valid Web app URL. It must look like ' +
+        'https://script.google.com/macros/s/XXXX/exec (ending in /exec, inside the quotes, no spaces). ' +
+        'In Apps Script use Deploy → Manage deployments and copy the Web app URL.';
+    }
+    try {
+      await fetch(url, { mode: 'no-cors' });
+    } catch (e) {
+      return 'Your device cannot reach script.google.com. Check your internet, and turn off any VPN, ad-blocker, ' +
+        'school/office firewall or "data saver" for this site, then try again.';
+    }
+    return 'Google answered, but the website is not allowed to read the reply. Fix: in Apps Script open ' +
+      'Deploy → Manage deployments → Edit, set "Who has access" to "Anyone" (not "Anyone with Google account"), ' +
+      'choose "New version" and Deploy. If you use a school/work Google account, public web apps are often blocked — ' +
+      'create the sheet and script with a personal @gmail.com account instead.';
+  }
+
   // Apps Script web apps accept "simple" CORS requests, so we send JSON as text/plain
   // (no preflight needed) and read the JSON reply.
   window.api = async function api(action, payload) {
@@ -20,7 +40,7 @@
         body: JSON.stringify(Object.assign({ action: action }, payload || {}))
       });
     } catch (e) {
-      throw new Error('Could not reach the server. Please check your internet connection and try again.');
+      throw new Error(await diagnose());
     }
     let data;
     try { data = await res.json(); } catch (e) { throw new Error('Unexpected reply from the server. Please try again.'); }

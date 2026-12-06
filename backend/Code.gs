@@ -8,7 +8,7 @@
  */
 
 // ===================== CHANGE THIS BEFORE DEPLOYING =====================
-const ADMIN_PASSWORD = 'CHANGE-ME-BEFORE-DEPLOYING';
+const ADMIN_PASSWORD = 'Kasuri@2011';
 // ========================================================================
 
 const GIFT_COUNT = 5;
