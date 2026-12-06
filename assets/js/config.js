@@ -4,5 +4,5 @@
 //  (See README.md, step 3)
 // ---------------------------------------------------------------
 window.APP_CONFIG = {
-  API_URL: "https://script.google.com/macros/s/AKfycbw-GSpddb3eFaIr_RzB-PHlghQydMBjU5QyQl6nKK2m4lToa7xLzMHdTKtjX_-V3bhftA/exec"
+  API_URL: "PASTE_YOUR_WEB_APP_URL_HERE"
 };

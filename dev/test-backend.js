@@ -4,7 +4,7 @@ const assert = require('assert');
 const { createBackend } = require('./gas-mock');
 
 const PW = 'test-pass';
-const fakeGifts = (tag) => [1, 2, 3, 4, 5].map((i) => ({ name: `${tag} gift ${i}`, price: 100 * i }));
+const fakeGifts = (tag) => [1, 2, 3, 4, 5].map((i) => ({ name: `${tag} gift ${i}` }));
 
 function setup(n) {
   const b = createBackend({ adminPassword: PW });
@@ -64,7 +64,7 @@ console.log('OK  300 random full draws are valid permutations (no self, no dupli
   const r = b.call('draw', { participantId: a.id, email: a.email });
   assert(r.ok);
   const first = b.mails.length;
-  if (r.drawn.gifts) {
+  if (r.drawn.listStatus === 'list') {
     // drew C (already has a list): normal email
     assert.strictEqual(r.drawn.emailStatus, 'sent');
   } else {
@@ -72,7 +72,7 @@ console.log('OK  300 random full draws are valid permutations (no self, no dupli
   }
   // D submits late -> if A drew D, A gets a follow-up
   b.call('saveGifts', { participantId: d.id, email: d.email, gifts: fakeGifts('D') });
-  if (!r.drawn.gifts) {
+  if (r.drawn.listStatus !== 'list') {
     assert.strictEqual(b.mails.length, first + 1);
     assert(/wish list is ready/.test(b.mails[b.mails.length - 1].subject));
   }
@@ -89,18 +89,21 @@ console.log('OK  300 random full draws are valid permutations (no self, no dupli
   assert(!b.call('login', { participantId: c.id, email: a.email }).ok, 'same email reused for another name');
   assert(!b.call('login', { participantId: c.id, email: c.email, phone: 'abc' }).ok, 'bad phone accepted');
   const bad = (gifts, why) => assert(!b.call('saveGifts', { participantId: a.id, email: a.email, gifts }).ok, why);
-  bad(fakeGifts('x').slice(0, 4), 'accepted 4 gifts');
-  bad(fakeGifts('x').map((g, i) => (i === 2 ? { ...g, price: 1001 } : g)), 'accepted price over max');
+  bad(fakeGifts('x').concat([{ name: 'sixth', price: 5 }]), 'accepted 6 gifts');
   bad(fakeGifts('x').map((g, i) => (i === 1 ? { ...g, name: 'gift  X 1' } : g)).map((g, i) => (i === 0 ? { ...g, name: 'Gift X 1' } : g)), 'accepted duplicate gifts');
-  bad(fakeGifts('x').map((g, i) => (i === 0 ? { ...g, name: ' ' } : g)), 'accepted blank gift');
-  assert(!b.call('draw', { participantId: a.id, email: a.email }).ok, 'drew without a wish list');
+  // optional: 4 gifts, missing prices, and an empty list are all fine
+  assert(b.call('saveGifts', { participantId: a.id, email: a.email, gifts: fakeGifts('x').slice(0, 4) }).ok, '4 gifts rejected');
+  assert(b.call('saveGifts', { participantId: a.id, email: a.email, gifts: [{ name: 'Book' }, { name: 'Pen' }, { name: '' }, { name: ' ' }, { name: '' }] }).ok, 'partial list rejected');
+  const st2 = b.call('login', { participantId: a.id, email: a.email });
+  assert.deepStrictEqual(st2.me.gifts, [{ name: 'Book' }, { name: 'Pen' }], 'blank rows not ignored or price stored');
+  assert(b.call('saveGifts', { participantId: a.id, email: a.email, gifts: [{ name: 'Mug', price: 99999 }] }).ok, 'old-style price field should simply be ignored');
+  assert.deepStrictEqual(b.call('login', { participantId: a.id, email: a.email }).me.gifts, [{ name: 'Mug' }], 'price was stored');
   assert(b.call('saveGifts', { participantId: a.id, email: a.email, gifts: fakeGifts('x') }).ok);
   // admin changes max; closing the draw blocks drawing
   assert(!b.call('adminState', { password: 'wrong' }).ok, 'wrong admin password accepted');
   assert(b.call('adminSettings', { password: PW, eventTitle: 'T', maxAmount: 500, drawOpen: false, popupTitle: 'Hi', popupMessage: 'Msg' }).ok);
   assert(!b.call('draw', { participantId: a.id, email: a.email }).ok, 'drew while closed');
   assert(b.call('config').settings.maxAmount === 500);
-  assert(!b.call('saveGifts', { participantId: a.id, email: a.email, gifts: fakeGifts('y').map((g) => ({ ...g, price: 600 })) }).ok, 'new max not enforced');
   assert(b.call('adminSettings', { password: PW, eventTitle: 'T', maxAmount: 500, drawOpen: true, popupTitle: 'Hi', popupMessage: 'Msg' }).ok);
   const d = b.call('draw', { participantId: a.id, email: a.email });
   assert(d.ok && d.popup.message === 'Msg', 'popup message not returned');
@@ -115,6 +118,35 @@ console.log('OK  300 random full draws are valid permutations (no self, no dupli
   assert(!/@test\.lk/.test(cfg) && !/givesTo|drawn/.test(cfg), 'config leaks private data');
   // a participant's own response never leaks the draw of others
   console.log('OK  validation, auth, settings, locks');
+}
+
+// ---- 3b. Wish list and price are optional ----
+{
+  const { b, people } = setup(3);
+  const [a, c, d] = people;
+  [a, c, d].forEach((p) => login(b, p));
+  // A never touches the wish step and draws straight away
+  let r = b.call('draw', { participantId: a.id, email: a.email });
+  assert(r.ok, r.error);
+  assert.strictEqual(r.drawn.emailStatus, 'awaiting-wishlist');
+  const target = [c, d].find((x) => x.name === r.drawn.name);
+  assert.strictEqual(r.drawn.listStatus, 'pending');
+  const before = b.mails.length;
+  // target skips the wish list -> A gets an "update" email saying the gift is their choice
+  const sk = b.call('saveGifts', { participantId: target.id, email: target.email, gifts: [] });
+  assert(sk.ok && sk.me.submitted && sk.me.gifts.length === 0);
+  assert.strictEqual(b.mails.length, before + 1);
+  assert(/Update about/.test(b.mails[b.mails.length - 1].subject));
+  assert(/did not add a wish list/.test(b.mails[b.mails.length - 1].body));
+  let st = b.call('adminState', { password: PW }).state.participants;
+  assert(st.find((x) => x.name === target.name).skipped === true);
+  assert(st.find((x) => x.name === a.name).emailStatus === 'sent');
+  // prices optional in the stored list + email
+  const other = [c, d].find((x) => x !== target);
+  assert(b.call('saveGifts', { participantId: other.id, email: other.email, gifts: [{ name: 'Tea' }, { name: 'Socks' }] }).ok);
+  const dd = b.call('draw', { participantId: other.id, email: other.email });
+  assert(dd.ok, dd.error);
+  console.log('OK  wish list optional, names only (skip, partial, follow-up email)');
 }
 
 // ---- 4. Email failure is reported, not fatal ----

@@ -115,17 +115,10 @@ input.invalid { border-color: var(--err); background: #FFF5F5; }
 }
 
 /* ---------- Wish list rows ---------- */
-.gift-row { display: grid; grid-template-columns: 30px 1fr 130px; gap: 10px; align-items: center; margin-bottom: 10px; }
+.gift-row { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
 .gift-row .num {
   width: 30px; height: 30px; border-radius: 50%; background: var(--cranberry-soft); color: var(--cranberry-dark);
   display: grid; place-items: center; font-weight: 700; font-size: .85rem;
-}
-.price-wrap { position: relative; }
-.price-wrap span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: .8rem; color: var(--muted); pointer-events: none; }
-.price-wrap input { padding-left: 38px; }
-@media (max-width: 520px) {
-  .gift-row { grid-template-columns: 30px 1fr; }
-  .gift-row .price-wrap { grid-column: 2; }
 }
 
 .list { margin: 8px 0 0; padding-left: 20px; }

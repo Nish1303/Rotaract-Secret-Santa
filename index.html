@@ -31,7 +31,7 @@
 
     <ol class="steps" id="steps" aria-label="Progress">
       <li data-step="1">1 · Your details</li>
-      <li data-step="2">2 · Wish list</li>
+      <li data-step="2">2 · Wish list <small>(optional)</small></li>
       <li data-step="3">3 · Draw</li>
     </ol>
 
@@ -64,15 +64,17 @@
 
     <!-- Step 2: wish list -->
     <section class="card view" id="view-wishlist" hidden>
-      <h2>Your wish list 🎁</h2>
+      <h2>Your wish list 🎁 <span class="budget-chip" style="vertical-align:middle">optional</span></h2>
       <p class="sub">
-        List <strong id="giftCount">5</strong> different gifts you'd love. Your Secret Santa will see this list.
-        Each gift must cost <span class="budget-chip">up to <span class="maxAmount"></span></span>
+        Add up to <strong id="giftCount">5</strong> gift ideas you'd love — you don't have to fill all of them,
+        and you can skip this entirely. Your Secret Santa will see what you add.
+        Gift budget: <span class="budget-chip">up to <span class="maxAmount"></span></span>
       </p>
       <div id="wishError" class="alert alert-err" hidden></div>
       <form id="wishForm" novalidate>
         <div id="giftRows"></div>
         <button class="btn btn-primary btn-block" type="submit" id="wishBtn">Save wish list</button>
+        <button class="btn btn-ghost btn-block" type="button" id="skipBtn" style="margin-top:10px">Skip — I don't want to add a wish list</button>
       </form>
       <p class="footer" style="margin-top:14px">
         <button class="link" type="button" data-action="switch">Not you? Switch user</button>
@@ -90,8 +92,9 @@
         <button class="btn btn-gold btn-xl" id="drawBtn" type="button">🎲 Draw my name</button>
       </div>
       <div class="wish-box" id="myListBox">
-        <h3>Your saved wish list</h3>
+        <h3>Your wish list</h3>
         <ol class="list" id="myList"></ol>
+        <p class="sub" id="myListNone" hidden style="margin:0">You didn't add a wish list, so your Secret Santa will choose a surprise for you.</p>
         <p style="margin:12px 0 0"><button class="link" type="button" id="editListBtn">Edit my wish list</button></p>
       </div>
       <p class="footer"><button class="link" type="button" data-action="switch">Not you? Switch user</button></p>
@@ -105,7 +108,7 @@
       <div class="wish-box">
         <h3>Their wish list <span class="budget-chip" id="resultBudget"></span></h3>
         <ol class="list" id="resultList"></ol>
-        <p class="sub" id="resultPending" hidden style="margin:0">They haven't submitted their wish list yet. We'll email you as soon as they do.</p>
+        <p class="sub" id="resultPending" hidden style="margin:0"></p>
       </div>
       <p style="margin:18px 0 0">
         <button class="btn btn-ghost btn-sm" id="showMsgBtn" type="button">Show the organisers' message</button>

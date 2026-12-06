@@ -11,13 +11,12 @@ SHOTS = sys.argv[1] if len(sys.argv) > 1 else "/tmp/shots"
 import os; os.makedirs(SHOTS, exist_ok=True)
 
 names = ["Nimal Perera", "Kavindi Silva", "Sahan Fernando", "Dilini Jayasuriya"]
-gifts = [("Scented candle", 800), ("Notebook set", 600), ("Mug", 500), ("Hand cream", 950), ("Keychain", 300)]
+gifts = ["Scented candle", "Notebook set", "Mug", "Hand cream", "Keychain"]
 
 def fill_wishlist(page, tag):
     rows = page.locator("#giftRows .gift-row")
-    for i, (n, p) in enumerate(gifts):
+    for i, n in enumerate(gifts):
         rows.nth(i).locator("[data-k=name]").fill(f"{tag} {n}")
-        rows.nth(i).locator("[data-k=price]").fill(str(p))
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
@@ -62,13 +61,17 @@ with sync_playwright() as pw:
         if shot: p.screenshot(path=f"{SHOTS}/p-login.png", full_page=True)
         p.click("#loginBtn")
         p.wait_for_selector("#view-wishlist:not([hidden])")
-        # price over max is rejected client-side
+        assert p.locator("#giftRows [data-k=price]").count() == 0, "price inputs should be gone"
         fill_wishlist(p, names[idx].split()[0])
-        p.locator("#giftRows .gift-row").nth(2).locator("[data-k=price]").fill("1500")
-        p.click("#wishBtn")
-        assert "1,000" in p.inner_text("#wishError"), p.inner_text("#wishError")
-        p.locator("#giftRows .gift-row").nth(2).locator("[data-k=price]").fill("500")
         if shot: p.screenshot(path=f"{SHOTS}/p-wishlist.png", full_page=True)
+        if idx == 1:   # only 3 of the 5 gift boxes are filled
+            for r in (3, 4):
+                p.locator("#giftRows .gift-row").nth(r).locator("[data-k=name]").fill("")
+        if idx == 3:   # wish list is optional: skip it
+            p.click("#skipBtn")
+            p.wait_for_selector("#view-draw:not([hidden])")
+            assert not p.locator("#myListNone").is_hidden(), "skip message missing"
+            return c, p
         p.click("#wishBtn")
         p.wait_for_selector("#view-draw:not([hidden])")
         if shot: p.screenshot(path=f"{SHOTS}/p-draw.png", full_page=True)
@@ -82,6 +85,11 @@ with sync_playwright() as pw:
         p.wait_for_selector("#view-result:not([hidden])", timeout=15000)
         who = p.inner_text("#resultName")
         assert who != names[i], "drew self"
+        if who == names[3]:
+            assert "wish list" in p.inner_text("#resultPending"), "no note about missing wish list"
+        if who == names[1]:
+            lst = p.inner_text("#resultList")
+            assert "Notebook set" in lst and "Hand cream" not in lst and "Rs." not in lst and lst.count("Kavindi") == 3, lst
         results[names[i]] = who
         p.wait_for_selector("#msgDialog[open]", timeout=8000)
         assert "Merry Christmas" in p.inner_text("#msgTitle")

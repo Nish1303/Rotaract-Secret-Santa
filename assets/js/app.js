@@ -14,6 +14,11 @@
     popup: null
   };
 
+  // One wish-list line (gift names only, no prices)
+  function giftItem(g) {
+    return el('li', { text: g.name });
+  }
+
   /* ---------- views ---------- */
   function show(name) {
     document.querySelectorAll('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + name; });
@@ -95,11 +100,7 @@
       box.appendChild(
         el('div', { class: 'gift-row' },
           el('span', { class: 'num', text: String(i + 1) }),
-          el('input', { type: 'text', maxlength: '80', 'data-k': 'name', placeholder: 'Gift idea ' + (i + 1) + ' (e.g. scented candle)', 'aria-label': 'Gift ' + (i + 1) }),
-          el('div', { class: 'price-wrap' },
-            el('span', { text: S.settings.currency }),
-            el('input', { type: 'number', inputmode: 'numeric', min: '1', max: String(S.settings.maxAmount), step: '1', 'data-k': 'price', placeholder: 'Price', 'aria-label': 'Price of gift ' + (i + 1) })
-          )
+          el('input', { type: 'text', maxlength: '80', 'data-k': 'name', placeholder: 'Gift idea ' + (i + 1) + ' (optional)', 'aria-label': 'Gift idea ' + (i + 1) })
         )
       );
     }
@@ -112,21 +113,26 @@
     rows.forEach(function (row, i) {
       if (g[i]) {
         row.querySelector('[data-k=name]').value = g[i].name;
-        row.querySelector('[data-k=price]').value = g[i].price;
       }
     });
     showAlert('#wishError', '');
+    $('#skipBtn').hidden = g.length > 0;
     show('wishlist');
   }
 
-  $('#giftRows').addEventListener('input', function (e) {
-    if (e.target.dataset.k === 'price') {
-      const v = Number(e.target.value);
-      e.target.classList.toggle('invalid', e.target.value !== '' && (v > S.settings.maxAmount || v < 1));
-    }
-  });
+  async function saveList(gifts, btn, busyText) {
+    setBusy(btn, true, busyText);
+    try {
+      const res = await api('saveGifts', Object.assign({}, S.creds, { gifts: gifts }));
+      applyState(res);
+      toast(gifts.length ? 'Wish list saved ✔' : 'No wish list — your Secret Santa will surprise you 🎁');
+      showDraw();
+    } catch (err) {
+      showAlert('#wishError', err.message);
+    } finally { setBusy(btn, false); }
+  }
 
-  $('#wishForm').addEventListener('submit', async function (e) {
+  $('#wishForm').addEventListener('submit', function (e) {
     e.preventDefault();
     showAlert('#wishError', '');
     const gifts = [];
@@ -134,25 +140,17 @@
     const rows = document.querySelectorAll('#giftRows .gift-row');
     for (let i = 0; i < rows.length; i++) {
       const name = rows[i].querySelector('[data-k=name]').value.trim().replace(/\s+/g, ' ');
-      const priceRaw = rows[i].querySelector('[data-k=price]').value;
-      const price = Number(priceRaw);
-      if (!name) return showAlert('#wishError', 'Gift ' + (i + 1) + ': please enter a gift.');
-      if (priceRaw === '' || !isFinite(price) || price < 1) return showAlert('#wishError', 'Gift ' + (i + 1) + ': please enter an approximate price.');
-      if (price > S.settings.maxAmount) return showAlert('#wishError', 'Gift ' + (i + 1) + ': the price must be ' + fmtMoney(S.settings.maxAmount, S.settings.currency) + ' or less.');
-      if (seen[name.toLowerCase()]) return showAlert('#wishError', 'Gift ' + (i + 1) + ': please list ' + rows.length + ' different gifts.');
+      if (!name) continue; // empty row: ignored
+      if (seen[name.toLowerCase()]) return showAlert('#wishError', 'Gift ' + (i + 1) + ': please list different gifts.');
       seen[name.toLowerCase()] = true;
-      gifts.push({ name: name, price: price });
+      gifts.push({ name: name });
     }
-    const btn = $('#wishBtn');
-    setBusy(btn, true, 'Saving…');
-    try {
-      const res = await api('saveGifts', Object.assign({}, S.creds, { gifts: gifts }));
-      applyState(res);
-      toast('Wish list saved ✔');
-      route();
-    } catch (err) {
-      showAlert('#wishError', err.message);
-    } finally { setBusy(btn, false); }
+    saveList(gifts, $('#wishBtn'), 'Saving…');
+  });
+
+  $('#skipBtn').addEventListener('click', function () {
+    showAlert('#wishError', '');
+    saveList([], $('#skipBtn'), 'Skipping…');
   });
 
   /* ---------- step 3: draw ---------- */
@@ -160,9 +158,11 @@
     $('#drawHello').textContent = 'Hi ' + S.me.name.split(' ')[0] + '! Ready to draw?';
     const ol = $('#myList');
     ol.textContent = '';
-    (S.me.gifts || []).forEach(function (g) {
-      ol.appendChild(el('li', {}, g.name + ' ', el('span', { class: 'p', text: '— ' + fmtMoney(g.price, S.settings.currency) })));
-    });
+    const mine = S.me.gifts || [];
+    mine.forEach(function (g) { ol.appendChild(giftItem(g)); });
+    ol.hidden = !mine.length;
+    $('#myListNone').hidden = mine.length > 0;
+    $('#editListBtn').textContent = mine.length ? 'Edit my wish list' : 'Add a wish list';
     $('#shuffleBox').hidden = true;
     showAlert('#drawError', '');
     setDrawOpen(S.settings.drawOpen);
@@ -220,11 +220,13 @@
     const ol = $('#resultList');
     ol.textContent = '';
     const hasList = d.gifts && d.gifts.length;
-    (d.gifts || []).forEach(function (g) {
-      ol.appendChild(el('li', {}, g.name + ' ', el('span', { class: 'p', text: '— ' + fmtMoney(g.price, S.settings.currency) })));
-    });
+    (d.gifts || []).forEach(function (g) { ol.appendChild(giftItem(g)); });
     ol.hidden = !hasList;
-    $('#resultPending').hidden = !!hasList;
+    const note = $('#resultPending');
+    note.hidden = !!hasList;
+    note.textContent = d.listStatus === 'none'
+      ? d.name + ' did not add a wish list, so the gift is your choice. A thoughtful surprise is always welcome!'
+      : d.name + ' has not added a wish list yet. If they add one, we\'ll email it to you.';
 
     const mail = $('#resultMail');
     if (d.emailStatus === 'failed') mail.textContent = '⚠️ We could not email you — please screenshot this page or ask the organiser to resend.';

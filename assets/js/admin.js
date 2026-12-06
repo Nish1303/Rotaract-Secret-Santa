@@ -72,11 +72,11 @@
 
   function statusBadges(p) {
     const out = [];
-    out.push(p.gifts ? badge('Wish list ✔', 'ok') : badge('No wish list', 'wait'));
+    out.push(p.gifts ? badge('Wish list ✔', 'ok') : p.skipped ? badge('No wish list (skipped)', 'wait') : badge('Wish list pending', 'wait'));
     out.push(document.createTextNode(' '));
     if (p.givesTo) {
       out.push(badge('Drawn ✔', 'ok'));
-      const m = { sent: ['Email sent', 'ok'], 'awaiting-wishlist': ['Email sent · list pending', 'warn'], failed: ['Email failed', 'err'] }[p.emailStatus];
+      const m = { sent: ['Email sent', 'ok'], 'awaiting-wishlist': ['Email sent · they haven\'t finished the wish step', 'warn'], failed: ['Email failed', 'err'] }[p.emailStatus];
       if (m) { out.push(document.createTextNode(' ')); out.push(badge(m[0], m[1])); }
     } else {
       out.push(badge('Not drawn', 'wait'));
@@ -129,7 +129,7 @@
       const wl = el('td', {},
         p.gifts
           ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { S.open[p.id] = !S.open[p.id]; render(); } }, (S.open[p.id] ? 'Hide' : 'View') + ' (' + p.gifts.length + ')')
-          : el('span', { class: 'muted', text: '—' })
+          : el('span', { class: 'muted', text: p.skipped ? 'Skipped' : '—' })
       );
       const actions = el('td', {}, el('div', { class: 'actions' },
         el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: function () { openEdit(p); } }, 'Edit'),
@@ -147,7 +147,7 @@
       ));
       if (S.open[p.id] && p.gifts) {
         const ol = el('ol', { class: 'list', style: 'margin:0' });
-        p.gifts.forEach(function (g) { ol.appendChild(el('li', {}, g.name + ' ', el('span', { class: 'p', text: '— ' + fmtMoney(g.price, cur) }))); });
+        p.gifts.forEach(function (g) { ol.appendChild(el('li', { text: g.name })); });
         tbody.appendChild(el('tr', { class: 'detail' }, el('td', {}), el('td', { colspan: '7' },
           el('div', { class: 'small muted', text: 'Wish list saved ' + fmtDate(p.submittedAt) }), ol)));
       }
@@ -244,7 +244,7 @@
     S.data.participants.forEach(function (p) {
       rows.push([
         p.name, p.email, p.phone, p.givesTo || '', p.receivesFrom || '',
-        (p.gifts || []).map(function (g, i) { return (i + 1) + '. ' + g.name + ' (' + cur + ' ' + g.price + ')'; }).join('  '),
+        (p.gifts || []).map(function (g, i) { return (i + 1) + '. ' + g.name; }).join('  '),
         p.emailStatus
       ]);
     });

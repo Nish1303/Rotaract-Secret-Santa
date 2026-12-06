@@ -4,14 +4,14 @@ A simple Secret Santa website for the Rotaract Club of University of Kelaniya bo
 
 **How it works**
 
-1. **You (admin)** add the name list, the maximum gift amount and the pop-up message.
-2. **Each person** picks their name, enters their email (and contact number), types **5 different gifts** (each up to the max amount), then taps **Draw my name**.
+1. **You (admin)** add the name list, the gift budget and the pop-up message.
+2. **Each person** picks their name, enters their email (and contact number), optionally lists **up to 5 gift ideas** (names only, no prices, they can fill 0 to 5 or skip), then taps **Draw my name**.
 3. They see **only their own match** and that person's wish list, a pop-up with your message appears, and an **email** with the same details is sent to them.
 4. **Only you** can see who drew whom, in the admin panel (`/admin.html`).
 
 Nobody can draw themselves, and nobody can be drawn twice. The draw runs on a server (a free Google Sheet + Apps Script), so people can't peek at each other's results in their browser.
 
-If the person someone draws hasn't saved their wish list yet, the email says so and a **second email with the list is sent automatically** as soon as that person saves it.
+If the person someone draws hasn't done the wish list step yet, the email says so and a **second email is sent automatically** when they save a list or skip it. If they skip, the email tells the giver the gift is their own choice.
 
 ---
 
@@ -63,7 +63,7 @@ Save the logo as **`assets/img/logo.png`** (square, transparent background works
 |---|---|
 | Participants & draw results | Everyone's contact, wish list, status, **who they give a gift to** and **who gives to them**. Search, filter, edit, reset a draw, remove, export CSV. |
 | Add names | Paste one name per line (35 names at once is fine). Optionally `Name, email, phone` — if you add an email, only that email can log in as that person. |
-| Settings & message | Event title, **maximum gift amount** (default Rs. 1,000), **pop-up message** shown after drawing (also included in the email), and an on/off switch for the draw. |
+| Settings & message | Event title, **gift budget** (maximum amount, default Rs. 1,000, shown to everyone and in the emails), **pop-up message** shown after drawing (also included in the email), and an on/off switch for the draw. |
 | Tools | Resend all emails, reset all draws. |
 
 **Suggested flow:** add names → share the link → (optionally keep the draw switched **off** until everyone has saved a wish list, then switch it **on**) → watch the dashboard.
@@ -71,7 +71,7 @@ Save the logo as **`assets/img/logo.png`** (square, transparent background works
 **Good to know**
 
 * Each person's email is checked on login, so someone else can't open their result. If someone picked the wrong name by mistake, use **Edit** (clear the email) or **Reset draw**.
-* Wish lists lock once a person has drawn. **Reset draw** unlocks it.
+* The wish list is optional, and people can fill any number of the 5 boxes. Wish lists lock once a person has drawn. **Reset draw** unlocks it.
 * Emails come from the Google account that owns the script. Free Gmail can send about **100 emails/day** (Google Workspace much more). For 35 people you'll be well within that, even with follow-up emails.
 * The admin password is checked on the server, never exposed in the website files.
 

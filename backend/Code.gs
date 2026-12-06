@@ -8,7 +8,7 @@
  */
 
 // ===================== CHANGE THIS BEFORE DEPLOYING =====================
-const ADMIN_PASSWORD = 'Kasuri@2011';
+const ADMIN_PASSWORD = 'CHANGE-ME-BEFORE-DEPLOYING';
 // ========================================================================
 
 const GIFT_COUNT = 5;
@@ -144,10 +144,16 @@ function parseGifts_(v) {
   if (!v) return null;
   try {
     const g = JSON.parse(String(v));
-    return Array.isArray(g) && g.length ? g : null;
+    return Array.isArray(g) ? g : null;
   } catch (e) {
     return null;
   }
+}
+
+/** 'list' = has gifts, 'none' = chose to skip the wish list, 'pending' = hasn't done this step yet. */
+function listStatus_(p) {
+  if (p.gifts && p.gifts.length) return 'list';
+  return p.submittedAt ? 'none' : 'pending';
 }
 
 function readParticipants_() {
@@ -265,14 +271,14 @@ function auth_(req, bind) {
 function stateFor_(p, all, s) {
   const out = {
     settings: publicSettings_(s),
-    me: { id: p.id, name: p.name, email: p.email, phone: p.phone, gifts: p.gifts, submitted: !!p.gifts },
+    me: { id: p.id, name: p.name, email: p.email, phone: p.phone, gifts: p.gifts || [], submitted: !!p.submittedAt },
     drawn: null,
     popup: null
   };
   if (p.drawnId) {
     const t = all.filter(function (x) { return x.id === p.drawnId; })[0];
     if (t) {
-      out.drawn = { name: t.name, gifts: t.gifts, emailStatus: p.emailStatus };
+      out.drawn = { name: t.name, gifts: t.gifts || [], listStatus: listStatus_(t), emailStatus: p.emailStatus };
       out.popup = { title: s.popupTitle, message: s.popupMessage };
     }
   }
@@ -298,30 +304,27 @@ function routeSaveGifts_(req) {
   const s = readSettings_();
   if (p.drawnId) throw new Error('You have already drawn a name, so your wish list is locked.');
 
-  const max = Number(s.maxAmount);
+  // The wish list is optional: 0 to 5 gift ideas, names only (no prices). Blank rows are ignored.
   const items = Array.isArray(req.gifts) ? req.gifts : [];
-  if (items.length !== GIFT_COUNT) throw new Error('Please enter exactly ' + GIFT_COUNT + ' gifts.');
+  if (items.length > GIFT_COUNT) throw new Error('You can add up to ' + GIFT_COUNT + ' gifts.');
 
   const seen = {};
-  const gifts = items.map(function (g, i) {
-    const n = i + 1;
-    const name = cleanName_(g && g.name);
-    const price = Number(g && g.price);
-    if (!name) throw new Error('Gift ' + n + ': please enter a gift.');
-    if (name.length > 80) throw new Error('Gift ' + n + ': please keep it under 80 characters.');
-    if (!isFinite(price) || price < 1) throw new Error('Gift ' + n + ': please enter an approximate price.');
-    if (price > max) throw new Error('Gift ' + n + ': the price must be ' + fmtMoney_(max) + ' or less.');
+  const gifts = [];
+  items.forEach(function (g, i) {
+    const name = cleanName_(typeof g === 'string' ? g : g && g.name);
+    if (!name) return;
+    if (name.length > 80) throw new Error('Gift ' + (i + 1) + ': please keep it under 80 characters.');
     const key = name.toLowerCase();
-    if (seen[key]) throw new Error('Gift ' + n + ': please list 5 different gifts.');
+    if (seen[key]) throw new Error('Gift ' + (i + 1) + ': please list different gifts.');
     seen[key] = true;
-    return { name: name, price: Math.round(price * 100) / 100 };
+    gifts.push({ name: name });
   });
 
-  p.gifts = gifts;
+  p.gifts = gifts; // empty = "no wish list"
   p.submittedAt = new Date().toISOString();
   saveParticipant_(p);
 
-  // Anyone who drew this person before their list existed gets a follow-up email now.
+  // Anyone who drew this person before they finished this step gets a follow-up email now.
   a.all.forEach(function (giver) {
     if (giver.drawnId === p.id && giver.emailStatus === 'awaiting-wishlist') {
       giver.emailStatus = sendDrawEmail_(giver, p, s, true);
@@ -339,7 +342,6 @@ function routeDraw_(req) {
   const s = readSettings_();
 
   if (s.drawOpen !== 'true') throw new Error('The draw has not opened yet. Please check back soon!');
-  if (!p.gifts) throw new Error('Please save your wish list before drawing a name.');
   if (p.drawnId) return Object.assign(stateFor_(p, all, s), { alreadyDrawn: true });
   if (all.length < 2) throw new Error('Not enough participants yet.');
 
@@ -381,30 +383,34 @@ function esc_(v) {
 
 /** Returns 'sent' | 'awaiting-wishlist' | 'failed'. */
 function sendDrawEmail_(giver, target, s, followUp) {
-  const hasList = !!(target.gifts && target.gifts.length);
+  const status = listStatus_(target); // 'list' | 'none' | 'pending'
   const budget = fmtMoney_(Number(s.maxAmount));
+  const tName = target.name;
   const subject = followUp
-    ? target.name + '\'s wish list is ready – ' + s.eventTitle
+    ? (status === 'list' ? tName + '\'s wish list is ready' : 'Update about ' + tName) + ' – ' + s.eventTitle
     : 'Your Secret Santa match – ' + s.eventTitle;
 
-  let listHtml, listText;
-  if (hasList) {
+  let headHtml, headText, listHtml, listText;
+  if (status === 'list') {
+    headHtml = '<strong>Their wish list</strong> (gift budget: up to ' + esc_(budget) + ')';
+    headText = 'Their wish list (gift budget: up to ' + budget + '):';
     listHtml = '<ol style="padding-left:20px;margin:8px 0">' + target.gifts.map(function (g) {
-      return '<li style="margin:6px 0">' + esc_(g.name) + ' <span style="color:#7A6670">— ' + esc_(fmtMoney_(g.price)) + '</span></li>';
+      return '<li style="margin:6px 0">' + esc_(g.name) + '</li>';
     }).join('') + '</ol>';
-    listText = target.gifts.map(function (g, i) { return (i + 1) + '. ' + g.name + ' — ' + fmtMoney_(g.price); }).join('\n');
+    listText = target.gifts.map(function (g, i) { return (i + 1) + '. ' + g.name; }).join('\n');
   } else {
-    listHtml = '<p style="margin:8px 0;color:#7A6670"><em>' + esc_(target.name) +
-      ' has not submitted their wish list yet. We will email you again as soon as they do.</em></p>';
-    listText = target.name + ' has not submitted their wish list yet. We will email you again as soon as they do.';
+    headHtml = '<strong>Gift budget:</strong> up to ' + esc_(budget);
+    headText = 'Gift budget: up to ' + budget;
+    const msg = status === 'none'
+      ? tName + ' did not add a wish list, so the gift is your choice. A thoughtful surprise is always welcome!'
+      : tName + ' has not added a wish list yet. If they add one, we will email you again.';
+    listHtml = '<p style="margin:8px 0;color:#7A6670"><em>' + esc_(msg) + '</em></p>';
+    listText = msg;
   }
 
-  const intro = followUp
-    ? esc_(target.name) + ' has just submitted their wish list. Here it is:'
-    : 'Your draw is done! You are the Secret Santa for:';
-  const introText = followUp
-    ? target.name + ' has just submitted their wish list. Here it is:'
-    : 'Your draw is done! You are the Secret Santa for:';
+  const intro = followUp ? 'An update about your Secret Santa match, ' : 'Your draw is done! You are the Secret Santa for:';
+  const introHtml = followUp ? esc_(intro) + '<strong>' + esc_(tName) + '</strong>:' : esc_(intro);
+  const introText = followUp ? intro + tName + ':' : intro;
 
   const noteHtml = esc_(s.popupMessage).replace(/\n/g, '<br>');
 
@@ -415,17 +421,17 @@ function sendDrawEmail_(giver, target, s, followUp) {
     '<div style="font-size:22px;font-weight:bold;margin-top:4px">' + esc_(s.eventTitle) + '</div></div>' +
     '<div style="padding:24px;color:#2A1822;font-size:15px;line-height:1.5">' +
     '<p style="margin:0 0 12px">Hi ' + esc_(giver.name) + ',</p>' +
-    '<p style="margin:0 0 8px">' + intro + '</p>' +
-    '<div style="font-size:26px;font-weight:bold;color:#D41367;margin:6px 0 16px">' + esc_(target.name) + '</div>' +
-    '<p style="margin:0 0 4px"><strong>Their wish list</strong> (budget: up to ' + esc_(budget) + ' per gift)</p>' + listHtml +
+    '<p style="margin:0 0 8px">' + introHtml + '</p>' +
+    '<div style="font-size:26px;font-weight:bold;color:#D41367;margin:6px 0 16px">' + esc_(tName) + '</div>' +
+    '<p style="margin:0 0 4px">' + headHtml + '</p>' + listHtml +
     '<hr style="border:none;border-top:1px solid #F1DCE4;margin:18px 0">' +
     '<p style="margin:0;font-size:14px;color:#5b4651">' + noteHtml + '</p>' +
     '<p style="margin:16px 0 0;font-size:13px;color:#7A6670">Shh! Please don\'t share who you drew.</p>' +
     '</div></div></div>';
 
   const text =
-    'Hi ' + giver.name + ',\n\n' + introText + '\n\n' + target.name.toUpperCase() + '\n\n' +
-    'Their wish list (budget: up to ' + budget + ' per gift):\n' + listText + '\n\n' +
+    'Hi ' + giver.name + ',\n\n' + introText + '\n\n' + tName.toUpperCase() + '\n\n' +
+    headText + '\n' + listText + '\n\n' +
     s.popupMessage + '\n\nShh! Please don\'t share who you drew.';
 
   try {
@@ -436,7 +442,7 @@ function sendDrawEmail_(giver, target, s, followUp) {
       htmlBody: html,
       name: 'Rotaract Secret Santa'
     });
-    return hasList ? 'sent' : 'awaiting-wishlist';
+    return status === 'pending' ? 'awaiting-wishlist' : 'sent';
   } catch (err) {
     return 'failed';
   }
@@ -479,7 +485,9 @@ function adminState_(message) {
       mailQuota: quota,
       participants: all.map(function (p) {
         return {
-          id: p.id, name: p.name, email: p.email, phone: p.phone, gifts: p.gifts,
+          id: p.id, name: p.name, email: p.email, phone: p.phone,
+          gifts: p.gifts && p.gifts.length ? p.gifts : null,
+          skipped: listStatus_(p) === 'none',
           submittedAt: p.submittedAt, drawnAt: p.drawnAt, emailStatus: p.emailStatus,
           givesTo: p.drawnId && byId[p.drawnId] ? byId[p.drawnId].name : null,
           receivesFrom: giverOf[p.id] ? giverOf[p.id].name : null
