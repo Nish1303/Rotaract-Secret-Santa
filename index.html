@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rotaract Secret Santa</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="assets/img/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="snow" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <!-- Put the Rotaract logo at assets/img/logo.png (hidden automatically until it exists) -->
+    <img class="logo" src="assets/img/logo.png" alt="Rotaract logo" onerror="this.style.display='none'">
+    <div>
+      <p class="eyebrow">Rotaract Club of University of Kelaniya</p>
+      <h1 id="eventTitle">Rotaract Secret Santa</h1>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="setupBanner" class="alert alert-info" hidden>
+      <strong>Almost there!</strong> This site is not connected to its backend yet.
+      Follow README step 3 and paste the web app URL into <code>assets/js/config.js</code>.
+    </div>
+
+    <ol class="steps" id="steps" aria-label="Progress">
+      <li data-step="1">1 · Your details</li>
+      <li data-step="2">2 · Wish list</li>
+      <li data-step="3">3 · Draw</li>
+    </ol>
+
+    <!-- Loading -->
+    <section class="card view" id="view-loading">
+      <p class="sub" style="margin:0">Loading…</p>
+    </section>
+
+    <!-- Step 1: details -->
+    <section class="card view" id="view-login" hidden>
+      <h2>Welcome, Rotaractor! 🎅</h2>
+      <p class="sub">Pick your name and tell us how to reach you. Your Secret Santa match will be emailed to you.</p>
+      <div id="loginError" class="alert alert-err" hidden></div>
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="nameSelect">Your name</label>
+          <select id="nameSelect" required></select>
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required>
+        </div>
+        <div class="field">
+          <label for="phone">Contact number <span class="hint">(optional)</span></label>
+          <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX">
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="loginBtn">Continue</button>
+      </form>
+    </section>
+
+    <!-- Step 2: wish list -->
+    <section class="card view" id="view-wishlist" hidden>
+      <h2>Your wish list 🎁</h2>
+      <p class="sub">
+        List <strong id="giftCount">5</strong> different gifts you'd love. Your Secret Santa will see this list.
+        Each gift must cost <span class="budget-chip">up to <span class="maxAmount"></span></span>
+      </p>
+      <div id="wishError" class="alert alert-err" hidden></div>
+      <form id="wishForm" novalidate>
+        <div id="giftRows"></div>
+        <button class="btn btn-primary btn-block" type="submit" id="wishBtn">Save wish list</button>
+      </form>
+      <p class="footer" style="margin-top:14px">
+        <button class="link" type="button" data-action="switch">Not you? Switch user</button>
+      </p>
+    </section>
+
+    <!-- Step 3: draw -->
+    <section class="card view" id="view-draw" hidden>
+      <div class="draw-stage">
+        <h2 id="drawHello">Ready to draw?</h2>
+        <p class="sub" id="drawSub">Press the button to draw the name of the person you'll be gifting. It's random, and only you will see it.</p>
+        <div id="drawClosed" class="alert alert-info" hidden>The draw has not opened yet — your wish list is saved. Please check back soon!</div>
+        <div id="drawError" class="alert alert-err" hidden></div>
+        <div class="shuffle-box" id="shuffleBox" hidden aria-live="polite"></div>
+        <button class="btn btn-gold btn-xl" id="drawBtn" type="button">🎲 Draw my name</button>
+      </div>
+      <div class="wish-box" id="myListBox">
+        <h3>Your saved wish list</h3>
+        <ol class="list" id="myList"></ol>
+        <p style="margin:12px 0 0"><button class="link" type="button" id="editListBtn">Edit my wish list</button></p>
+      </div>
+      <p class="footer"><button class="link" type="button" data-action="switch">Not you? Switch user</button></p>
+    </section>
+
+    <!-- Result -->
+    <section class="card view reveal" id="view-result" hidden>
+      <p class="label">You are the Secret Santa for</p>
+      <p class="who" id="resultName"></p>
+      <p class="sub" id="resultMail" style="margin-bottom:6px"></p>
+      <div class="wish-box">
+        <h3>Their wish list <span class="budget-chip" id="resultBudget"></span></h3>
+        <ol class="list" id="resultList"></ol>
+        <p class="sub" id="resultPending" hidden style="margin:0">They haven't submitted their wish list yet. We'll email you as soon as they do.</p>
+      </div>
+      <p style="margin:18px 0 0">
+        <button class="btn btn-ghost btn-sm" id="showMsgBtn" type="button">Show the organisers' message</button>
+      </p>
+      <p class="footer">🤫 Shh — keep it secret!<br><button class="link" type="button" data-action="switch">Not you? Switch user</button></p>
+    </section>
+
+    <p class="footer">Made with ❤️ for Rotaract</p>
+  </main>
+
+  <dialog id="msgDialog" aria-labelledby="msgTitle">
+    <div class="dlg-head" id="msgTitle"></div>
+    <div class="dlg-body" id="msgBody"></div>
+    <div class="dlg-foot"><button class="btn btn-primary" id="msgClose" type="button">Close</button></div>
+  </dialog>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

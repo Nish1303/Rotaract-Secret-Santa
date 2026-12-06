@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Rotaract Secret Santa</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="assets/img/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header wide">
+    <img class="logo" src="assets/img/logo.png" alt="Rotaract logo" onerror="this.style.display='none'">
+    <div style="flex:1">
+      <p class="eyebrow">Admin panel</p>
+      <h1>Rotaract Secret Santa</h1>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button" hidden>Log out</button>
+  </header>
+
+  <main class="container wide">
+    <div id="setupBanner" class="alert alert-info" hidden>
+      This site is not connected to its backend yet. Follow README step 3 (paste the web app URL into <code>assets/js/config.js</code>).
+    </div>
+
+    <!-- Login -->
+    <section class="card" id="loginCard" style="max-width:420px;margin:20px auto">
+      <h2>Organiser login 🔐</h2>
+      <p class="sub">Enter the admin password you set in <code>Code.gs</code>.</p>
+      <div id="loginError" class="alert alert-err" hidden></div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="pw">Admin password</label>
+          <input id="pw" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="loginBtn">Log in</button>
+      </form>
+    </section>
+
+    <!-- Dashboard -->
+    <div id="dash" hidden>
+      <div class="stats" id="stats"></div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="people" type="button">👥 Participants &amp; draw results</button>
+        <button class="tab" data-tab="add" type="button">➕ Add names</button>
+        <button class="tab" data-tab="settings" type="button">⚙️ Settings &amp; message</button>
+        <button class="tab" data-tab="tools" type="button">🧰 Tools</button>
+      </div>
+
+      <div id="flash" class="alert alert-ok" hidden></div>
+      <div id="flashErr" class="alert alert-err" hidden></div>
+
+      <!-- Participants -->
+      <section class="card tabpane" id="tab-people">
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="Search name or email…">
+          <select id="filter">
+            <option value="all">All</option>
+            <option value="nolist">No wish list yet</option>
+            <option value="notdrawn">Not drawn yet</option>
+            <option value="drawn">Drawn</option>
+            <option value="mailproblem">Email problems</option>
+          </select>
+          <span class="spacer"></span>
+          <button class="btn btn-ghost btn-sm" id="csvBtn" type="button">⬇ Export CSV</button>
+          <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button">↻ Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Name</th><th>Contact</th><th>Wish list</th><th>Status</th>
+                <th>Gives a gift to&nbsp;→</th><th>Gets a gift from</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="small muted" id="rowsEmpty" hidden style="margin:14px 4px 0">No participants match.</p>
+      </section>
+
+      <!-- Add names -->
+      <section class="card tabpane" id="tab-add" hidden>
+        <h2>Add participants</h2>
+        <p class="sub">One person per line. Names only is fine. You can also add <code>Name, email, phone</code> (comma or tab separated, so you can paste straight from a spreadsheet).
+          If you add an email, only that email can log in as that person.</p>
+        <div class="field">
+          <textarea id="namesText" rows="12" placeholder="Nimal Perera&#10;Kavindi Silva, kavindi@gmail.com, 0771234567&#10;…"></textarea>
+        </div>
+        <button class="btn btn-primary" id="addBtn" type="button">Add to list</button>
+      </section>
+
+      <!-- Settings -->
+      <section class="card tabpane" id="tab-settings" hidden>
+        <h2>Settings</h2>
+        <div class="two-col" style="margin-top:12px">
+          <div class="field">
+            <label for="setTitle">Event title</label>
+            <input id="setTitle" maxlength="100">
+          </div>
+          <div class="field">
+            <label for="setMax">Maximum amount per gift (<span id="curLabel">Rs.</span>)</label>
+            <input id="setMax" type="number" min="1" step="1">
+          </div>
+        </div>
+        <div class="field">
+          <label class="switch"><input id="setOpen" type="checkbox"> Draw is open (participants can draw their name)</label>
+          <p class="small muted" style="margin:6px 0 0 30px">Turn this off to let everyone save wish lists first, then switch it on when you're ready.</p>
+        </div>
+        <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+        <h3>Message shown after drawing</h3>
+        <p class="sub" style="margin-bottom:12px">This pops up for each person after they draw, and is also included in their email.</p>
+        <div class="field">
+          <label for="setPopTitle">Pop-up heading</label>
+          <input id="setPopTitle" maxlength="100">
+        </div>
+        <div class="field">
+          <label for="setPopMsg">Pop-up message</label>
+          <textarea id="setPopMsg" rows="6" maxlength="2000"></textarea>
+        </div>
+        <button class="btn btn-primary" id="saveSettingsBtn" type="button">Save settings</button>
+      </section>
+
+      <!-- Tools -->
+      <section class="card tabpane" id="tab-tools" hidden>
+        <h2>Tools</h2>
+        <p class="sub" id="quotaLine"></p>
+        <div class="two-col">
+          <div>
+            <h3>Resend emails</h3>
+            <p class="small muted">Re-sends the draw email (with the latest wish list) to everyone who has drawn.</p>
+            <button class="btn btn-ghost" id="resendBtn" type="button">📧 Resend to all who drew</button>
+          </div>
+          <div>
+            <h3>Start over</h3>
+            <p class="small muted">Clears every draw so people can draw again. Wish lists and logins are kept.</p>
+            <button class="btn btn-danger" id="resetAllBtn" type="button">Reset all draws</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Edit dialog -->
+  <dialog id="editDialog">
+    <div class="dlg-head">Edit participant</div>
+    <form class="dlg-form" id="editForm" method="dialog">
+      <div class="field"><label for="edName">Name</label><input id="edName" required></div>
+      <div class="field"><label for="edEmail">Email <span class="hint">(clear it to let them register again)</span></label><input id="edEmail" type="email"></div>
+      <div class="field"><label for="edPhone">Contact number</label><input id="edPhone" type="tel"></div>
+      <div id="edError" class="alert alert-err" hidden></div>
+    </form>
+    <div class="dlg-foot">
+      <button class="btn btn-ghost" id="edCancel" type="button">Cancel</button>
+      <button class="btn btn-primary" id="edSave" type="button">Save</button>
+    </div>
+  </dialog>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>
